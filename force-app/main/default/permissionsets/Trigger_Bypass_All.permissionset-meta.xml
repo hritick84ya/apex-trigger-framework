@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Skips every trigger handler. For data migration and integration users only.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>Trigger Bypass All</label>
+    <customPermissions><enabled>true</enabled><name>Bypass_All_Triggers</name></customPermissions>
+</PermissionSet>

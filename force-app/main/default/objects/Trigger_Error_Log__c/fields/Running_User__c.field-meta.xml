@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Running_User__c</fullName>
+    <description>User whose save failed.</description>
+    <externalId>false</externalId>
+    <label>Running User</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>User</referenceTo>
+    <relationshipName>Trigger_Error_Logs</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

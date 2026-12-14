@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      SFDX_AUTH_URL: ${{ secrets.SFDX_AUTH_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check metadata XML is well formed
+        run: |
+          sudo apt-get install -y libxml2-utils > /dev/null
+          find force-app optional -name '*.xml' -print0 | xargs -0 xmllint --noout
+
+      - name: Check every handler in custom metadata has a class
+        run: |
+          status=0
+          for f in force-app/main/default/customMetadata/Trigger_Handler.*.md-meta.xml; do
+            cls=$(tr -d '\n' < "$f" | sed -E 's#.*<field>Handler_Class__c</field>[[:space:]]*<value[^>]*>([^<]+)</value>.*#\1#')
+            [ -f "force-app/main/default/classes/$cls.cls" ] && echo "ok  $cls ($f)" || { echo "missing class $cls for $f"; status=1; }
+          done
+          exit $status
+
+      - name: Check every trigger is a one-line dispatcher
+        run: |
+          status=0
+          for f in force-app/main/default/triggers/*.trigger; do
+            case "$f" in *TriggerErrorEventTrigger*) continue ;; esac
+            grep -q 'TriggerDispatcher.run();' "$f" && echo "ok  $f" || { echo "$f does not call TriggerDispatcher.run()"; status=1; }
+          done
+          exit $status
+
+      # Runs only when the repository has an SFDX_AUTH_URL secret for a test org
+      # (sf org display --verbose --target-org <alias> shows the Sfdx Auth Url).
+      - name: Install Salesforce CLI
+        if: env.SFDX_AUTH_URL != ''
+        run: npm install --global @salesforce/cli
+
+      - name: Validate deploy and run Apex tests
+        if: env.SFDX_AUTH_URL != ''
+        run: |
+          echo "$SFDX_AUTH_URL" > auth.txt
+          sf org login sfdx-url --sfdx-url-file auth.txt --alias ci
+          rm auth.txt
+          sf project deploy validate --target-org ci --source-dir force-app \
+            --test-level RunSpecifiedTests --tests TriggerFrameworkTests --tests ExampleHandlersTests --wait 30
